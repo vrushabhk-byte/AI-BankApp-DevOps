@@ -45,6 +45,35 @@ pipeline {
             }
         }
 
+        stage('Trivy Source Code Secret Scan') {
+            steps {
+                echo 'Scanning source code for exposed secrets...'
+
+                sh '''
+                    set -eu
+
+                    mkdir -p "${TRIVY_REPORT_DIR}"
+
+                    echo "===== TRIVY SECRET SCAN ====="
+
+                    trivy fs \
+                        --config trivy.yaml \
+                        --scanners secret \
+                        --skip-dirs .git \
+                        --skip-dirs target \
+                        --skip-dirs .terraform \
+                        --skip-dirs reports \
+                        --format json \
+                        --output "${TRIVY_REPORT_DIR}/secret-scan-report.json" \
+                        --exit-code 1 \
+                        .
+
+                    echo "Source code secret scan completed successfully."
+                    echo "No secrets detected."
+                '''
+            }
+        }
+
         stage('Terraform Validation') {
             steps {
                 echo 'Validating Terraform Kubernetes configuration...'
@@ -384,6 +413,7 @@ pipeline {
             Kubernetes namespace: ${K8S_NAMESPACE}
             Deployment: ${K8S_DEPLOYMENT}
             SonarQube Quality Gate: PASSED
+            Trivy source secret scan: PASSED
             Trivy security scans: PASSED
             Terraform validation: PASSED
             Deployment Health: PASSED
